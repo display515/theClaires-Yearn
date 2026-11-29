@@ -8,7 +8,7 @@ import java.util.Scanner;
 public class ThreadCount {
     private static final String DB_URL = "jdbc:sqlite:data/crafts.db";
     private static final String SCHEMA_PATH = "data/database.sql";
-    private static final int CURRENT_USER_ID = 4; // temporary until login exists
+    private int currentUserId;
 
     private final Scanner scanner = new Scanner(System.in);
     private final Database db = new Database(DB_URL);
@@ -16,6 +16,7 @@ public class ThreadCount {
     private final UserCraftsDAO craftsDAO = new UserCraftsDAO(db);
     private final YarnProjectsDAO yarnProjectsDAO = new YarnProjectsDAO(db);
     private final BeadsProjectsDAO beadsProjectsDAO = new BeadsProjectsDAO(db);
+    private final UsersDAO usersDAO = new UsersDAO(db);
     private final Pricing pricing = new Pricing();
     private final Craft craft = new Craft();
 
@@ -29,6 +30,17 @@ public class ThreadCount {
 
     private void run() {
         setupDatabase();
+        usersDAO.hashExistingPasswords();
+
+        User user = authMenu();
+        if (user == null) {
+            System.out.println("\nGoodbye!");
+            scanner.close();
+            return;
+        }
+        currentUserId = user.getId();
+        System.out.println("\nWelcome, " + user.getUsername() + "!");
+
         int choice;
         do {
             displayMenu();
@@ -39,6 +51,9 @@ public class ThreadCount {
     }
 
     private void setupDatabase() {
+        if (Boolean.getBoolean("resetdb")) {
+            new java.io.File("data/crafts.db").delete();
+        }
         if (!db.isInitialized()) {
             System.out.println("Setting up database...");
             db.initialize(SCHEMA_PATH);
@@ -50,11 +65,13 @@ public class ThreadCount {
         materials.clear();
         projects.clear();
         crafts.clear();
-        materials.addAll(inventoryDAO.getAllByUser(CURRENT_USER_ID));
-        projects.addAll(yarnProjectsDAO.getAllByUser(CURRENT_USER_ID));
-        projects.addAll(beadsProjectsDAO.getAllByUser(CURRENT_USER_ID));
-        crafts.addAll(craftsDAO.getAllByUser(CURRENT_USER_ID));
+        materials.addAll(inventoryDAO.getAllByUser(currentUserId));
+        projects.addAll(yarnProjectsDAO.getAllByUser(currentUserId));
+        projects.addAll(beadsProjectsDAO.getAllByUser(currentUserId));
+        crafts.addAll(craftsDAO.getAllByUser(currentUserId));
     }
+
+    // ---------- main menu ----------
 
     public void displayMenu() {
         System.out.println("\n~~~~ Yearn Console ~~~~");
@@ -84,15 +101,179 @@ public class ThreadCount {
     }
 
     private void handleChoice(int choice) {
-        if (choice != 4) {
-            loadData();
-        }
         switch (choice) {
-            case 1 -> showMaterials();
-            case 2 -> showCrafts();
-            case 3 -> showProjects();
+            case 1 -> materialsMenu();
+            case 2 -> { loadData(); showCrafts(); }
+            case 3 -> projectsMenu();
             case 4 -> System.out.println("\nGoodbye!");
         }
+    }
+
+    // ---------- input helpers ----------
+
+    private int readInt(String prompt) {
+        while (true) {
+            System.out.print(prompt);
+            try {
+                return Integer.parseInt(scanner.nextLine().trim());
+            } catch (NumberFormatException e) {
+                System.out.println("Invalid input. Please enter whole numbers only.");
+            }
+        }
+    }
+
+    private int readIntInRange(String prompt, int min, int max) {
+        while (true) {
+            int value = readInt(prompt);
+            if (value >= min && value <= max) {
+                return value;
+            }
+            System.out.println("Invalid input. Please choose between " + min + "-" + max + ".");
+        }
+    }
+
+    private double readDouble(String prompt) {
+        while (true) {
+            System.out.print(prompt);
+            try {
+                return Double.parseDouble(scanner.nextLine().trim());
+            } catch (NumberFormatException e) {
+                System.out.println("Invalid input. Please enter a number.");
+            }
+        }
+    }
+
+    private String readText(String prompt) {
+        while (true) {
+            System.out.print(prompt);
+            String text = scanner.nextLine().trim();
+            if (!text.isEmpty()) {
+                return text;
+            }
+            System.out.println("This cannot be empty.");
+        }
+    }
+
+    // ---------- login / register ----------
+
+    private User authMenu() {
+        while (true) {
+            System.out.println("\n~~~~ Yearn Login ~~~~");
+            System.out.println("1. Log in");
+            System.out.println("2. Register");
+            System.out.println("3. Exit");
+            int choice = readIntInRange("Choose: ", 1, 3);
+
+            User user = null;
+            switch (choice) {
+                case 1 -> user = login();
+                case 2 -> user = register();
+                case 3 -> { return null; }
+            }
+            if (user != null) {
+                return user;
+            }
+        }
+    }
+
+    private User login() {
+        System.out.println("\n[Log in]");
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            String username = readText("Username: ");
+            String password = readText("Password: ");
+            User user = usersDAO.login(username, password);
+            if (user != null) {
+                return user;
+            }
+            System.out.println("Wrong username or password. (" + attempt + "/3)");
+        }
+        System.out.println("Too many failed attempts.");
+        return null;
+    }
+
+    private User register() {
+        System.out.println("\n[Register]");
+
+        String username;
+        while (true) {
+            username = readText("Username: ");
+            if (username.length() < 3 || username.contains(" ")) {
+                System.out.println("Username must be at least 3 characters with no spaces.");
+            } else if (usersDAO.usernameExists(username)) {
+                System.out.println("That username is already taken.");
+            } else {
+                break;
+            }
+        }
+
+        String email;
+        while (true) {
+            email = readText("Email: ");
+            if (!email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+                System.out.println("Please enter a valid email.");
+            } else if (usersDAO.emailExists(email)) {
+                System.out.println("That email is already registered.");
+            } else {
+                break;
+            }
+        }
+
+        String password;
+        while (true) {
+            password = readText("Password (at least 6 characters): ");
+            if (password.length() < 6) {
+                System.out.println("Password is too short.");
+                continue;
+            }
+            if (!password.equals(readText("Confirm password: "))) {
+                System.out.println("Passwords do not match.");
+                continue;
+            }
+            break;
+        }
+
+        User user = usersDAO.register(username, email, password);
+        if (user == null) {
+            System.out.println("Could not create the account.");
+            return null;
+        }
+        askCrafts(user.getId());
+        System.out.println("Account created!");
+        return user;
+    }
+
+    private void askCrafts(int userId) {
+        System.out.println("\nWhat do you craft?");
+        System.out.println("1. Crocheting (yarn)");
+        System.out.println("2. Beading (beads)");
+        System.out.println("3. Both");
+        int choice = readIntInRange("Choose: ", 1, 3);
+        if (choice == 1 || choice == 3) {
+            craftsDAO.insert(userId, "crocheting");
+        }
+        if (choice == 2 || choice == 3) {
+            craftsDAO.insert(userId, "beading");
+        }
+    }
+
+    // ---------- materials ----------
+
+    private void materialsMenu() {
+        int choice;
+        do {
+            loadData();
+            showMaterials();
+            System.out.println("\n1. Add material");
+            System.out.println("2. Use material");
+            System.out.println("3. Update material");
+            System.out.println("4. Back");
+            choice = readIntInRange("Choose: ", 1, 4);
+            switch (choice) {
+                case 1 -> addMaterial();
+                case 2 -> useMaterial();
+                case 3 -> updateMaterial();
+            }
+        } while (choice != 4);
     }
 
     private void showMaterials() {
@@ -101,48 +282,170 @@ public class ThreadCount {
             System.out.println("No materials yet.");
             return;
         }
-        for (Material m : materials) {
-            System.out.println(m.getType() + ": " + m);
+        for (int i = 0; i < materials.size(); i++) {
+            Material m = materials.get(i);
+            System.out.println((i + 1) + ". " + m.getType() + ": " + m);
         }
     }
+
+    private Material pickMaterial() {
+        if (materials.isEmpty()) {
+            System.out.println("No materials yet.");
+            return null;
+        }
+        int index = readIntInRange("Material number: ", 1, materials.size());
+        return materials.get(index - 1);
+    }
+
+    private Material findMaterial(String name, String color, String craftType) {
+        for (Material m : materials) {
+            if (m.getCraftType().equals(craftType)
+                    && m.getName().equalsIgnoreCase(name)
+                    && m.getColor().equalsIgnoreCase(color)) {
+                return m;
+            }
+        }
+        return null;
+    }
+
+    private void addMaterial() {
+        System.out.println("\n1. Yarn (crocheting)");
+        System.out.println("2. Beads (beading)");
+        int type = readIntInRange("Type: ", 1, 2);
+        String craftType = (type == 1) ? "crocheting" : "beading";
+        String name = readText("Name: ");
+        String color = readText("Color: ");
+        int grams = readInt("Grams to add: ");
+
+        try {
+            if (grams <= 0) {
+                throw new IllegalArgumentException("Amount can't be less than or equal to 0.");
+            }
+            boolean saved;
+            Material existing = findMaterial(name, color, craftType);
+            if (existing != null) {
+                existing.add(grams);
+                saved = inventoryDAO.update(existing);
+            } else {
+                double price = readDouble("Price per gram (PHP): ");
+                Material created = (type == 1)
+                    ? new Yarn(0, name, color, grams, price)
+                    : new Bead(0, name, color, grams, price);
+                saved = inventoryDAO.insert(currentUserId, created);
+            }
+            System.out.println(saved ? "Saved." : "Could not save.");
+        } catch (IllegalArgumentException e) {
+            System.out.println("Error: " + e.getMessage());
+        }
+    }
+
+    private void useMaterial() {
+        Material m = pickMaterial();
+        if (m == null) {
+            return;
+        }
+        int amount = readInt("Grams to use: ");
+        try {
+            m.use(amount);
+            System.out.println(inventoryDAO.update(m) ? "Saved." : "Could not save.");
+        } catch (InsufficientMaterialException | IllegalArgumentException e) {
+            System.out.println("Error: " + e.getMessage());
+        }
+    }
+
+    private void updateMaterial() {
+        Material m = pickMaterial();
+        if (m == null) {
+            return;
+        }
+        int grams = readInt("New total grams: ");
+        double price = readDouble("New price per gram (PHP): ");
+        try {
+            m.setGrams(grams);
+            m.setPricePerGram(price);
+            System.out.println(inventoryDAO.update(m) ? "Saved." : "Could not save.");
+        } catch (IllegalArgumentException e) {
+            System.out.println("Error: " + e.getMessage());
+        }
+    }
+
+    // ---------- crafts ----------
 
     private void showCrafts() {
-    System.out.println("\n[Available Crafts]");
-    System.out.println("Your crafts: " + (crafts.isEmpty() ? "none yet" : String.join(", ", crafts)));
+        System.out.println("\n[Available Crafts]");
+        System.out.println("Your crafts: " + (crafts.isEmpty() ? "none yet" : String.join(", ", crafts)));
 
-    List<Project> makeable = craft.recommendCraft(projects, materials);
-    System.out.println("\nProjects you can make with your current materials:");
-    if (makeable.isEmpty()) {
-        System.out.println("None right now. Check Current Projects to see what is missing.");
-        return;
-    }
-    for (Project p : makeable) {
-        System.out.printf("- %s (%s) - suggested price PHP %.2f%n",
-            p.getName(), p.getCraftType(), pricing.calculatePrice(p, materials));
-    }
-}
-
-    private void showProjects() {
-    System.out.println("\n[Current Projects]");
-    if (projects.isEmpty()) {
-        System.out.println("No projects yet.");
-        return;
-    }
-    for (Project p : projects) {
-        System.out.println("- " + p.getName() + " (" + p.getStatus() + "): " + p.getDescription());
-        System.out.printf("    Material cost: PHP %.2f | Labor: PHP %.2f (%.1f hrs) | Price: PHP %.2f%n",
-            pricing.calculateMaterialCost(p, materials),
-            pricing.calculateLaborCost(p),
-            pricing.estimateHours(p),
-            pricing.calculatePrice(p, materials));
-
-        Map<String, Integer> missing = craft.checkAvailability(p, materials);
-        if (missing.isEmpty()) {
-            System.out.println("    Materials: enough in stock");
-        } else {
-            missing.forEach((color, grams) ->
-                System.out.println("    Missing: " + color + " " + grams + "g"));
+        List<Project> makeable = craft.recommendCraft(projects, materials);
+        System.out.println("\nProjects you can make with your current materials:");
+        if (makeable.isEmpty()) {
+            System.out.println("None right now. Check Current Projects to see what is missing.");
+            return;
+        }
+        for (Project p : makeable) {
+            System.out.printf("- %s (%s) - suggested price PHP %.2f%n",
+                p.getName(), p.getCraftType(), pricing.calculatePrice(p, materials));
         }
     }
-}
+
+    // ---------- projects ----------
+
+    private void projectsMenu() {
+        int choice;
+        do {
+            loadData();
+            showProjects();
+            System.out.println("\n1. Update project status");
+            System.out.println("2. Back");
+            choice = readIntInRange("Choose: ", 1, 2);
+            if (choice == 1) {
+                updateProjectStatus();
+            }
+        } while (choice != 2);
+    }
+
+    private void showProjects() {
+        System.out.println("\n[Current Projects]");
+        if (projects.isEmpty()) {
+            System.out.println("No projects yet.");
+            return;
+        }
+        for (int i = 0; i < projects.size(); i++) {
+            Project p = projects.get(i);
+            System.out.println((i + 1) + ". " + p.getName() + " (" + p.getStatus() + "): " + p.getDescription());
+            System.out.printf("    Material cost: PHP %.2f | Labor: PHP %.2f (%.1f hrs) | Price: PHP %.2f%n",
+                pricing.calculateMaterialCost(p, materials),
+                pricing.calculateLaborCost(p),
+                pricing.estimateHours(p),
+                pricing.calculatePrice(p, materials));
+
+            Map<String, Integer> missing = craft.checkAvailability(p, materials);
+            if (missing.isEmpty()) {
+                System.out.println("    Materials: enough in stock");
+            } else {
+                missing.forEach((color, grams) ->
+                    System.out.println("    Missing: " + color + " " + grams + "g"));
+            }
+        }
+    }
+
+    private void updateProjectStatus() {
+        if (projects.isEmpty()) {
+            System.out.println("No projects yet.");
+            return;
+        }
+        int index = readIntInRange("Project number: ", 1, projects.size());
+        Project p = projects.get(index - 1);
+
+        ProjectStatus[] statuses = ProjectStatus.values();
+        for (int i = 0; i < statuses.length; i++) {
+            System.out.println((i + 1) + ". " + statuses[i]);
+        }
+        ProjectStatus status = statuses[readIntInRange("New status: ", 1, statuses.length) - 1];
+
+        p.updateStatus(status);
+        boolean saved = p.getCraftType().equals("beading")
+            ? beadsProjectsDAO.updateStatus(p.getId(), status)
+            : yarnProjectsDAO.updateStatus(p.getId(), status);
+        System.out.println(saved ? "Saved." : "Could not save.");
+    }
 }
