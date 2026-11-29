@@ -1,3 +1,4 @@
+import java.util.ArrayList;
 import java.util.List;
 
 public class Pricing {
@@ -7,11 +8,27 @@ public class Pricing {
 
     public double calculateMaterialCost(Project project, List<Material> materials) {
         double total = 0;
+        double average = averagePrice(project.getCraftType(), materials);
         for (MaterialRequirement req : project.getRequirements()) {
-            total += req.getGrams()
-                   * findPricePerGram(req.getColor(), project.getCraftType(), materials);
+            Material match = findMatch(req.getColor(), project.getCraftType(), materials);
+            if (match != null) {
+                total += match.calculateCost(req.getGrams());
+            } else {
+                total += req.getGrams() * average;
+            }
         }
         return total;
+    }
+
+    // Colors the project needs that you don't own, so their price was estimated.
+    public List<String> unpricedColors(Project project, List<Material> materials) {
+        List<String> result = new ArrayList<>();
+        for (MaterialRequirement req : project.getRequirements()) {
+            if (findMatch(req.getColor(), project.getCraftType(), materials) == null) {
+                result.add(req.getColor());
+            }
+        }
+        return result;
     }
 
     public double estimateHours(Project project) {
@@ -28,19 +45,23 @@ public class Pricing {
         return calculateMaterialCost(project, materials) + calculateLaborCost(project);
     }
 
-    // First matching color's price; otherwise the average price of that craft's stock.
-    private double findPricePerGram(String color, String craftType, List<Material> materials) {
+    private Material findMatch(String color, String craftType, List<Material> materials) {
+        for (Material m : materials) {
+            if (m.getCraftType().equals(craftType) && Craft.colorMatches(m.getColor(), color)) {
+                return m;
+            }
+        }
+        return null;
+    }
+
+    private double averagePrice(String craftType, List<Material> materials) {
         double sum = 0;
         int count = 0;
         for (Material m : materials) {
-            if (!m.getCraftType().equals(craftType)) {
-                continue;
+            if (m.getCraftType().equals(craftType)) {
+                sum += m.getPricePerGram();
+                count++;
             }
-            if (Craft.colorMatches(m.getColor(), color)) {
-                return m.getPricePerGram();
-            }
-            sum += m.getPricePerGram();
-            count++;
         }
         return count == 0 ? 0 : sum / count;
     }

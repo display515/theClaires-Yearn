@@ -52,8 +52,11 @@ public abstract class Material {
     }
 
     public double calculateCost(int gramsNeeded) {
-        return gramsNeeded * pricePerGram;
+    if (gramsNeeded < 0) {
+        throw new IllegalArgumentException("Grams cannot be negative");
     }
+    return gramsNeeded * pricePerGram;
+}
 
     public int getId()              { return id; }
     public String getName()         { return name; }

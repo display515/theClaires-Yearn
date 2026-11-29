@@ -1,5 +1,6 @@
 import java.util.ArrayList;
 import java.util.InputMismatchException;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -394,13 +395,15 @@ public class ThreadCount {
         do {
             loadData();
             showProjects();
-            System.out.println("\n1. Update project status");
-            System.out.println("2. Back");
-            choice = readIntInRange("Choose: ", 1, 2);
-            if (choice == 1) {
-                updateProjectStatus();
+            System.out.println("\n1. Add project");
+            System.out.println("2. Update project status");
+            System.out.println("3. Back");
+            choice = readIntInRange("Choose: ", 1, 3);
+            switch (choice) {
+                case 1 -> addProject();
+                case 2 -> updateProjectStatus();
             }
-        } while (choice != 2);
+        } while (choice != 3);
     }
 
     private void showProjects() {
@@ -410,22 +413,10 @@ public class ThreadCount {
             return;
         }
         for (int i = 0; i < projects.size(); i++) {
-            Project p = projects.get(i);
-            System.out.println((i + 1) + ". " + p.getName() + " (" + p.getStatus() + "): " + p.getDescription());
-            System.out.printf("    Material cost: PHP %.2f | Labor: PHP %.2f (%.1f hrs) | Price: PHP %.2f%n",
-                pricing.calculateMaterialCost(p, materials),
-                pricing.calculateLaborCost(p),
-                pricing.estimateHours(p),
-                pricing.calculatePrice(p, materials));
-
-            Map<String, Integer> missing = craft.checkAvailability(p, materials);
-            if (missing.isEmpty()) {
-                System.out.println("    Materials: enough in stock");
-            } else {
-                missing.forEach((color, grams) ->
-                    System.out.println("    Missing: " + color + " " + grams + "g"));
-            }
-        }
+    Project p = projects.get(i);
+    System.out.println((i + 1) + ". " + p.getName() + " (" + p.getStatus() + "): " + p.getDescription());
+    printProjectCosts(p);
+}
     }
 
     private void updateProjectStatus() {
@@ -446,6 +437,86 @@ public class ThreadCount {
         boolean saved = p.getCraftType().equals("beading")
             ? beadsProjectsDAO.updateStatus(p.getId(), status)
             : yarnProjectsDAO.updateStatus(p.getId(), status);
+        System.out.println(saved ? "Saved." : "Could not save.");
+    }
+
+    private void printProjectCosts(Project p) {
+    System.out.printf("    Material cost: PHP %.2f | Labor: PHP %.2f (%.1f hrs) | Price: PHP %.2f%n",
+        pricing.calculateMaterialCost(p, materials),
+        pricing.calculateLaborCost(p),
+        pricing.estimateHours(p),
+        pricing.calculatePrice(p, materials));
+
+    List<String> estimated = pricing.unpricedColors(p, materials);
+    if (!estimated.isEmpty()) {
+        System.out.println("    Note: no " + String.join(", ", estimated)
+            + " in stock, so the average price of your " + p.getCraftType() + " stock was used.");
+    }
+
+    Map<String, Integer> missing = craft.checkAvailability(p, materials);
+    if (missing.isEmpty()) {
+        System.out.println("    Materials: enough in stock");
+    } else {
+        missing.forEach((color, grams) ->
+            System.out.println("    Missing: " + color + " " + grams + "g"));
+    }
+}
+
+private void addProject() {
+        System.out.println("\n[Add Project]");
+        System.out.println("1. Crocheting (yarn)");
+        System.out.println("2. Beading (beads)");
+        int type = readIntInRange("Craft: ", 1, 2);
+        String craftType = (type == 1) ? "crocheting" : "beading";
+
+        String name = readText("Project name: ");
+        System.out.print("Description (optional): ");
+        String description = scanner.nextLine().trim();
+
+        ProjectStatus[] statuses = ProjectStatus.values();
+        for (int i = 0; i < statuses.length; i++) {
+            System.out.println((i + 1) + ". " + statuses[i]);
+        }
+        ProjectStatus status = statuses[readIntInRange("Status: ", 1, statuses.length) - 1];
+
+        // color -> grams; entering the same color twice adds the grams together
+        Map<String, Integer> needs = new LinkedHashMap<>();
+        System.out.println("\nEnter the colors this project needs.");
+        boolean adding = true;
+        while (adding) {
+            String color = readText("Color: ").toLowerCase();
+            int grams = readInt("Grams needed: ");
+            try {
+                MaterialRequirement r = new MaterialRequirement(color, grams);
+                needs.merge(r.getColor(), r.getGrams(), Integer::sum);
+            } catch (IllegalArgumentException e) {
+                System.out.println("Error: " + e.getMessage());
+            }
+            if (!needs.isEmpty()) {
+                adding = readIntInRange("Add another color? (1 = yes, 2 = no): ", 1, 2) == 1;
+            }
+        }
+
+        List<MaterialRequirement> requirements = new ArrayList<>();
+        needs.forEach((color, grams) -> requirements.add(new MaterialRequirement(color, grams)));
+
+        Project draft = new Project(0, currentUserId, name, description, status, craftType);
+        requirements.forEach(draft::addRequirement);
+
+        System.out.println("\n--- Preview ---");
+        System.out.println(name + " (" + status + ")");
+        requirements.forEach(r ->
+            System.out.println("    " + r.getColor() + ": " + r.getGrams() + "g"));
+        printProjectCosts(draft);
+
+        if (readIntInRange("\nSave this project? (1 = yes, 2 = no): ", 1, 2) == 2) {
+            System.out.println("Cancelled.");
+            return;
+        }
+
+        boolean saved = craftType.equals("beading")
+            ? beadsProjectsDAO.insert(name, description, status, currentUserId, requirements)
+            : yarnProjectsDAO.insert(name, description, status, currentUserId, requirements);
         System.out.println(saved ? "Saved." : "Could not save.");
     }
 }
