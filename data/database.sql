@@ -29,7 +29,7 @@ CREATE TABLE user_crafts (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
-INSERT INTO user_crafts (user_id, craft) VALUEs (1, 'beading'), (1, 'crocheting'), (2, 'beading'), (3, 'crocheting'), (4, 'crocheting'), (5, 'beading');
+INSERT INTO user_crafts (user_id, craft) VALUES (1, 'beading'), (1, 'crocheting'), (2, 'beading'), (3, 'crocheting'), (4, 'crocheting'), (5, 'beading');
 
 SELECT *  FROM user_crafts;
 
@@ -62,15 +62,16 @@ CREATE TABLE yarn_projects(
     amount_yarn INTEGER NOT NULL,
     user_id INTEGER NOT NULL,
     description TEXT,
-    status TEXT CHECK (status IN ('in progress', 'completed')) DEFAULT 'in progress',
+    status TEXT NOT NULL DEFAULT 'PENDING'
+        CHECK (status IN ('CURRENTLY_WORKING_ON', 'PENDING', 'DONE')),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
-INSERT INTO yarn_projects (name, amount_yarn, user_id, description, status) VALUES 
-('Cozy Blanket', 550, 1, 'A warm and cozy blanket for cold nights', 'in progress'),
-('Summer Scarf', 100, 1, 'A light and breezy scarf for summer days', 'in progress'),
-('Winter Hat', 150, 4, 'A snug hat for winter warmth', 'in progress'),
-('Spring Shawl', 200, 4, 'A beautiful shawl for spring outings', 'in progress');
+INSERT INTO yarn_projects (name, amount_yarn, user_id, description, status) VALUES
+('Cozy Blanket', 550, 1, 'A warm and cozy blanket for cold nights', 'CURRENTLY_WORKING_ON'),
+('Summer Scarf', 100, 1, 'A light and breezy scarf for summer days', 'PENDING'),
+('Winter Hat', 150, 4, 'A snug hat for winter warmth', 'DONE'),
+('Spring Shawl', 200, 4, 'A beautiful shawl for spring outings', 'PENDING');
 
 SELECT * FROM yarn_projects;
 
@@ -97,15 +98,16 @@ CREATE TABLE beads_projects(
     amount_bead INTEGER NOT NULL,
     user_id INTEGER NOT NULL,
     description TEXT,
-    status TEXT CHECK (status IN ('in progress', 'completed')) DEFAULT 'in progress',
+    status TEXT NOT NULL DEFAULT 'PENDING'
+        CHECK (status IN ('CURRENTLY_WORKING_ON', 'PENDING', 'DONE')),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
 INSERT INTO beads_projects (name, amount_bead, user_id, description, status) VALUES
-('Spider man head', 50, 2, 'A colorful head for a Spider-Man costume', 'in progress'),
-('Kurambit', 75, 2, 'A traditional Kurambit weapon', 'in progress'),
-('Cat', 30, 5, 'A cute cat-shaped bead accessory', 'in progress'),
-('Toothless', 200, 5, 'A detailed Toothless dragon model', 'in progress');
+('Spider man head', 50, 2, 'A colorful head for a Spider-Man costume', 'DONE'),
+('Kurambit', 75, 2, 'A traditional Kurambit weapon', 'CURRENTLY_WORKING_ON'),
+('Cat', 30, 5, 'A cute cat-shaped bead accessory', 'PENDING'),
+('Toothless', 200, 5, 'A detailed Toothless dragon model', 'CURRENTLY_WORKING_ON');
 
 SELECT * FROM beads_projects;
 

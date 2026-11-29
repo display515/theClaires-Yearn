@@ -6,6 +6,20 @@
     "configurations": [
         {
             "type": "java",
+            "name": "ThreadCount",
+            "request": "launch",
+            "mainClass": "ThreadCount",
+            "projectName": "Yearn_7babc6cf"
+        },
+        {
+            "type": "java",
+            "name": "Yearn_Console",
+            "request": "launch",
+            "mainClass": "Yearn_Console",
+            "projectName": "Yearn_7babc6cf"
+        },
+        {
+            "type": "java",
             "name": "Yearn_Console",
             "request": "launch",
             "mainClass": "Yearn_Console",

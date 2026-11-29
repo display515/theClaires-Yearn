@@ -19,7 +19,7 @@ public class BeadsProjectsDAO {
                         rs.getInt("user_id"),
                         rs.getString("name"),
                         rs.getString("description"),
-                        ProjectStatus.valueOf(rs.getString("status"))
+                        ProjectStatus.fromDb(rs.getString("status"))
                     ));
                 }
             }
