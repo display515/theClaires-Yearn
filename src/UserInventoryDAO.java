@@ -26,12 +26,13 @@ public class UserInventoryDAO {
                     String name = rs.getString("item_name");
                     String color = rs.getString("item_color");
                     int grams = rs.getInt("grams");
+                    double price = rs.getDouble("price_per_gram");
                     String type = rs.getString("inventory_type");
 
-                    if (type.equals("crocheting")){
-                        list.add(new Yarn(id, name, color, grams));
-                    } else if (type.equals("beading")){
-                        list.add(new Bead(id, name, color, grams));
+                    if (type.equals("crocheting")) {
+                        list.add(new Yarn(id, name, color, grams, price));
+                    } else if (type.equals("beading")) {
+                        list.add(new Bead(id, name, color, grams, price));
                     }
                 }
             }

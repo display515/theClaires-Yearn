@@ -15,6 +15,7 @@ public class ThreadCount {
     private final UserCraftsDAO craftsDAO = new UserCraftsDAO(db);
     private final YarnProjectsDAO yarnProjectsDAO = new YarnProjectsDAO(db);
     private final BeadsProjectsDAO beadsProjectsDAO = new BeadsProjectsDAO(db);
+    private final Pricing pricing = new Pricing();
 
     private final List<Material> materials = new ArrayList<>();
     private final List<Project> projects = new ArrayList<>();
@@ -121,7 +122,9 @@ public class ThreadCount {
             return;
         }
         for (Project p : projects) {
+            double cost = pricing.calculateMaterialCost(p, materials);
             System.out.println("- " + p.getName() + " (" + p.getStatus() + "): " + p.getDescription());
+            System.out.printf("    Material cost: PHP %.2f%n", cost);
         }
     }
 }

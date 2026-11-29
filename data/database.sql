@@ -40,18 +40,19 @@ CREATE TABLE user_inventory (
     item_color TEXT NOT NULL,
     inventory_type TEXT NOT NULL CHECK (inventory_type IN ('crocheting','beading')),
     grams INTEGER NOT NULL,
+    price_per_gram REAL NOT NULL DEFAULT 0 CHECK (price_per_gram >= 0),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
-INSERT INTO user_inventory (user_id, item_name,item_color, inventory_type, grams) VALUES 
-(1, 'chunky yarn', 'green', 'crocheting', 10),
-(1, 'mini chunky yarn', 'cream', 'crocheting', 5),
-(2, 'Beads', 'purple', 'beading', 20),
-(2, 'Beads','pink', 'beading', 10),
-(4, '4ply yarn','green', 'crocheting', 6),
-(4, '4ply yarn','white', 'crocheting', 12),
-(5, 'Beads','black', 'beading', 25),
-(5, 'Beads','white', 'beading', 10);
+INSERT INTO user_inventory (user_id, item_name, item_color, inventory_type, grams, price_per_gram) VALUES
+(1, 'chunky yarn', 'green', 'crocheting', 10, 0.60),
+(1, 'mini chunky yarn', 'cream', 'crocheting', 5, 0.50),
+(2, 'Beads', 'purple', 'beading', 20, 1.20),
+(2, 'Beads', 'pink', 'beading', 10, 1.20),
+(4, '4ply yarn', 'green', 'crocheting', 6, 0.40),
+(4, '4ply yarn', 'white', 'crocheting', 12, 0.40),
+(5, 'Beads', 'black', 'beading', 25, 1.00),
+(5, 'Beads', 'white', 'beading', 10, 1.00);
 
 SELECT * FROM user_inventory
 JOIN users ON user_inventory.user_id = users.id;

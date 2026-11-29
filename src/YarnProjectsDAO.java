@@ -21,18 +21,34 @@ public class YarnProjectsDAO {
             ps.setInt(1, userId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    list.add(new Project(
+                    Project project = new Project(
                         rs.getInt("id"),
                         rs.getInt("user_id"),
                         rs.getString("name"),
                         rs.getString("description"),
-                        ProjectStatus.fromDb(rs.getString("status"))
-                    ));
+                        ProjectStatus.fromDb(rs.getString("status")),
+                        "crocheting"
+                    );
+                    loadRequirements(conn, project);
+                    list.add(project);
                 }
             }
         } catch (SQLException e) {
             System.out.println(e.getMessage());
         }
         return list;
+    }
+
+    private void loadRequirements(Connection conn, Project project) throws SQLException {
+        String sql = "SELECT color, grams FROM yarn_projects_colors WHERE project_id = ?";
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, project.getId());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    project.addRequirement(
+                        new MaterialRequirement(rs.getString("color"), rs.getInt("grams")));
+                }
+            }
+        }
     }
 }
