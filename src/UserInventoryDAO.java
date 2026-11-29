@@ -41,4 +41,37 @@ public class UserInventoryDAO {
         }
         return list;
     }
+
+    public boolean insert(int userId, Material m) {
+        String sql = "INSERT INTO user_inventory "
+                + "(user_id, item_name, item_color, inventory_type, grams, price_per_gram) "
+                + "VALUES (?, ?, ?, ?, ?, ?)";
+        try (Connection conn = db.connect();
+            PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            ps.setString(2, m.getName());
+            ps.setString(3, m.getColor());
+            ps.setString(4, m.getCraftType());
+            ps.setInt(5, m.getGrams());
+            ps.setDouble(6, m.getPricePerGram());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            System.out.println(e.getMessage());
+            return false;
+        }
+    }
+
+    public boolean update(Material m) {
+        String sql = "UPDATE user_inventory SET grams = ?, price_per_gram = ? WHERE id = ?";
+        try (Connection conn = db.connect();
+            PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, m.getGrams());
+            ps.setDouble(2, m.getPricePerGram());
+            ps.setInt(3, m.getId());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            System.out.println(e.getMessage());
+            return false;
+        }
+    }
 }

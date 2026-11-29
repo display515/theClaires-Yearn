@@ -69,4 +69,17 @@ public class BeadsProjectsDAO {
             return false;
         }
     }
+
+    public boolean updateStatus(int projectId, ProjectStatus status) {
+    String sql = "UPDATE beads_projects SET status = ? WHERE id = ?";
+    try (Connection conn = db.connect();
+         PreparedStatement ps = conn.prepareStatement(sql)) {
+        ps.setString(1, status.name());
+        ps.setInt(2, projectId);
+        return ps.executeUpdate() > 0;
+    } catch (SQLException e) {
+        System.out.println(e.getMessage());
+        return false;
+    }
+}
 }
