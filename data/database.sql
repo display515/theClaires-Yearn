@@ -91,6 +91,11 @@ INSERT INTO yarn_projects_colors (project_id, color, grams) VALUES (1,'cream whi
 (3, 'white', 150), (4, 'pink', 50), (4, 'sage green', 150);
 
 
+INSERT INTO yarn_projects (name, amount_yarn, user_id, description, status)
+VALUES ('Mini Coaster', 10, 4, 'A small coaster from leftover yarn', 'PENDING');
+
+INSERT INTO yarn_projects_colors (project_id, color, grams) VALUES (5, 'white', 10);
+
 SELECT * FROM yarn_projects_colors;
 
 CREATE TABLE beads_projects(

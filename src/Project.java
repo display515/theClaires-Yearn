@@ -29,6 +29,14 @@ public class Project {
         return Collections.unmodifiableList(requirements);
     }
 
+    public int getTotalGrams() {
+    int total = 0;
+    for (MaterialRequirement req : requirements) {
+        total += req.getGrams();
+    }
+    return total;
+}
+
     public int getId()                { return id; }
     public int getUserId()            { return userId; }
     public String getName()           { return name; }

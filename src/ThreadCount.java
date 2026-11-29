@@ -1,13 +1,14 @@
 import java.util.ArrayList;
 import java.util.InputMismatchException;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Scanner;
 
 public class ThreadCount {
     private static final String DB_URL = "jdbc:sqlite:data/crafts.db";
     private static final String SCHEMA_PATH = "data/database.sql";
-    private static final int CURRENT_USER_ID = 1; // temporary until login exists
+    private static final int CURRENT_USER_ID = 4; // temporary until login exists
 
     private final Scanner scanner = new Scanner(System.in);
     private final Database db = new Database(DB_URL);
@@ -16,6 +17,7 @@ public class ThreadCount {
     private final YarnProjectsDAO yarnProjectsDAO = new YarnProjectsDAO(db);
     private final BeadsProjectsDAO beadsProjectsDAO = new BeadsProjectsDAO(db);
     private final Pricing pricing = new Pricing();
+    private final Craft craft = new Craft();
 
     private final List<Material> materials = new ArrayList<>();
     private final List<Project> projects = new ArrayList<>();
@@ -105,26 +107,42 @@ public class ThreadCount {
     }
 
     private void showCrafts() {
-        System.out.println("\n[Available Crafts]");
-        if (crafts.isEmpty()) {
-            System.out.println("No crafts yet.");
-            return;
-        }
-        for (String craft : crafts) {
-            System.out.println("- " + craft);
-        }
+    System.out.println("\n[Available Crafts]");
+    System.out.println("Your crafts: " + (crafts.isEmpty() ? "none yet" : String.join(", ", crafts)));
+
+    List<Project> makeable = craft.recommendCraft(projects, materials);
+    System.out.println("\nProjects you can make with your current materials:");
+    if (makeable.isEmpty()) {
+        System.out.println("None right now. Check Current Projects to see what is missing.");
+        return;
     }
+    for (Project p : makeable) {
+        System.out.printf("- %s (%s) - suggested price PHP %.2f%n",
+            p.getName(), p.getCraftType(), pricing.calculatePrice(p, materials));
+    }
+}
 
     private void showProjects() {
-        System.out.println("\n[Current Projects]");
-        if (projects.isEmpty()) {
-            System.out.println("No projects yet.");
-            return;
-        }
-        for (Project p : projects) {
-            double cost = pricing.calculateMaterialCost(p, materials);
-            System.out.println("- " + p.getName() + " (" + p.getStatus() + "): " + p.getDescription());
-            System.out.printf("    Material cost: PHP %.2f%n", cost);
+    System.out.println("\n[Current Projects]");
+    if (projects.isEmpty()) {
+        System.out.println("No projects yet.");
+        return;
+    }
+    for (Project p : projects) {
+        System.out.println("- " + p.getName() + " (" + p.getStatus() + "): " + p.getDescription());
+        System.out.printf("    Material cost: PHP %.2f | Labor: PHP %.2f (%.1f hrs) | Price: PHP %.2f%n",
+            pricing.calculateMaterialCost(p, materials),
+            pricing.calculateLaborCost(p),
+            pricing.estimateHours(p),
+            pricing.calculatePrice(p, materials));
+
+        Map<String, Integer> missing = craft.checkAvailability(p, materials);
+        if (missing.isEmpty()) {
+            System.out.println("    Materials: enough in stock");
+        } else {
+            missing.forEach((color, grams) ->
+                System.out.println("    Missing: " + color + " " + grams + "g"));
         }
     }
+}
 }
