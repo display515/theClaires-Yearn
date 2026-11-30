@@ -66,19 +66,31 @@ public class AppContext {
     }
 
     private void setScene(javafx.scene.Parent root) {
-        Scene scene = new Scene(root);
+        javafx.geometry.Rectangle2D bounds = javafx.stage.Screen.getPrimary().getVisualBounds();
+        double width = Math.min(1180, bounds.getWidth() - 40);
+        Scene scene = new Scene(root, width, 820);
         File cssFile = new File("src/style.css");
         if (cssFile.exists()) {
             scene.getStylesheets().add(cssFile.toURI().toString());
         }
         stage.setScene(scene);
-        stage.sizeToScene();
+        resizeToContent();
         stage.centerOnScreen();
     }
 
     public void resizeToContent() {
         if (stage != null) {
-            stage.sizeToScene();
+            javafx.application.Platform.runLater(() -> {
+                javafx.geometry.Rectangle2D bounds = javafx.stage.Screen.getPrimary().getVisualBounds();
+                stage.sizeToScene();
+                if (stage.getWidth() > bounds.getWidth() - 30) {
+                    stage.setWidth(bounds.getWidth() - 30);
+                }
+                if (stage.getHeight() > bounds.getHeight() - 40) {
+                    stage.setHeight(bounds.getHeight() - 40);
+                }
+                stage.centerOnScreen();
+            });
         }
     }
 

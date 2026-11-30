@@ -21,15 +21,16 @@ public class DashboardView {
         this.ctx = ctx;
     }
 
-    public Parent getView() {
+    public Parent getView() {   
         rootStack = new StackPane();
         rootStack.getStyleClass().add("dash-bg");
-        rootStack.setPadding(new Insets(18));
+        rootStack.setPadding(new Insets(16, 16, 22, 16));
 
-        dashboardContent = new VBox(14);
+        dashboardContent = new VBox(10);
         dashboardContent.getStyleClass().add("dash-shell");
+        dashboardContent.setPrefWidth(1040);
+        dashboardContent.setMaxWidth(1040);
         dashboardContent.setMaxHeight(Region.USE_PREF_SIZE);
-        dashboardContent.setMaxWidth(1140);
 
         refreshDashboard();
         rootStack.getChildren().add(dashboardContent);
@@ -61,6 +62,9 @@ public class DashboardView {
         VBox craftCol = buildCraftsColumn(projects, materials);
         VBox projCol = buildProjectsColumn(projects);
 
+        matCol.setMinWidth(0);
+        craftCol.setMinWidth(0);
+        projCol.setMinWidth(0);
         HBox.setHgrow(matCol, Priority.ALWAYS);
         HBox.setHgrow(craftCol, Priority.ALWAYS);
         HBox.setHgrow(projCol, Priority.ALWAYS);
@@ -160,6 +164,7 @@ public class DashboardView {
     private Button makeNavButton(String text, String iconFile) {
         Button btn = new Button(text);
         btn.getStyleClass().add("nav-btn");
+        btn.setMinWidth(Region.USE_PREF_SIZE);
         btn.setContentDisplay(ContentDisplay.TOP);
         btn.setGraphicTextGap(3);
 
@@ -182,31 +187,43 @@ public class DashboardView {
 
     private StackPane buildBanner() {
         StackPane banner = new StackPane();
-        banner.setPrefSize(1060, 168);
-        banner.setMinSize(1060, 168);
-        banner.setMaxSize(1060, 168);
+        banner.setMinWidth(0);
+        banner.setMaxWidth(Double.MAX_VALUE);
+        banner.setAlignment(Pos.CENTER);
         banner.setStyle("-fx-border-color: #9A6CA8; -fx-border-width: 2.5px; -fx-border-radius: 22px; -fx-background-radius: 22px; -fx-background-color: #F6D8EB;");
 
         Image bg = AppContext.loadImage("banner-bg.png");
         if (bg != null) {
             ImageView bgView = new ImageView(bg);
-            bgView.setFitWidth(1060);
-            bgView.setFitHeight(168);
+            bgView.fitWidthProperty().bind(banner.widthProperty());
+            bgView.fitHeightProperty().bind(banner.heightProperty());
             bgView.setPreserveRatio(false);
+            bgView.setManaged(false);
             banner.getChildren().add(bgView);
         }
 
         Image fg = AppContext.loadImage("banner.png");
         if (fg != null) {
+            // Calculate exact aspect ratio of banner.png so the container hugs it snugly
+            double aspectRatio = fg.getHeight() / fg.getWidth();
+            banner.prefHeightProperty().bind(banner.widthProperty().multiply(aspectRatio));
+            banner.minHeightProperty().bind(banner.prefHeightProperty());
+            banner.maxHeightProperty().bind(banner.prefHeightProperty());
+
             ImageView fgView = new ImageView(fg);
-            fgView.setFitWidth(1056);
+            fgView.fitWidthProperty().bind(banner.widthProperty().subtract(6));
             fgView.setPreserveRatio(true);
+            fgView.setManaged(false);
+            fgView.setLayoutX(3);
+            fgView.setLayoutY(2);
             banner.getChildren().add(fgView);
         }
 
-        javafx.scene.shape.Rectangle clip = new javafx.scene.shape.Rectangle(1060, 168);
+        javafx.scene.shape.Rectangle clip = new javafx.scene.shape.Rectangle();
         clip.setArcWidth(40);
         clip.setArcHeight(40);
+        clip.widthProperty().bind(banner.widthProperty());
+        clip.heightProperty().bind(banner.heightProperty());
         banner.setClip(clip);
 
         return banner;
@@ -215,7 +232,6 @@ public class DashboardView {
     private VBox buildMaterialColumn(List<Material> materials) {
         VBox col = new VBox(10);
         col.getStyleClass().add("section-card");
-        col.setMaxHeight(Region.USE_PREF_SIZE);
 
         HBox header = makeSectionHeader("Material Overview", () -> openFolderModal("MATERIALS"));
 
@@ -237,7 +253,7 @@ public class DashboardView {
         if (materials.isEmpty()) {
             list.getChildren().add(makeEmptyState("No Materials Added", "icon-yarn.png", "icon-bead.png"));
         } else {
-            for (Material m : materials.stream().limit(4).collect(Collectors.toList())) {
+            for (Material m : materials.stream().limit(3).collect(Collectors.toList())) {
                 list.getChildren().add(makeMaterialRow(m));
             }
         }
@@ -288,39 +304,50 @@ public class DashboardView {
     }
 
     private HBox makeSectionHeader(String title, Runnable onViewAll) {
-        HBox row = new HBox();
+        HBox row = new HBox(8);
         row.setAlignment(Pos.CENTER_LEFT);
         Label lbl = new Label(title);
         lbl.getStyleClass().add("section-title");
+        lbl.setStyle("-fx-font-size: 15px;");
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         Button btn = new Button("View All");
         btn.getStyleClass().add("view-all-btn");
+        btn.setMinWidth(Region.USE_PREF_SIZE);
         btn.setOnAction(e -> onViewAll.run());
         row.getChildren().addAll(lbl, spacer, btn);
         return row;
     }
 
     private VBox makeMiniStatCard(String name, String value, String iconFile) {
-        VBox card = new VBox(4);
+        VBox card = new VBox(5);
         card.getStyleClass().add("item-card");
+        card.setAlignment(Pos.CENTER);
         HBox.setHgrow(card, Priority.ALWAYS);
         card.setPrefWidth(140);
 
         Image img = AppContext.loadImage(iconFile);
         if (img != null) {
             ImageView iv = new ImageView(img);
-            iv.setFitHeight(34);
+            iv.setFitHeight(44);
             iv.setPreserveRatio(true);
             card.getChildren().add(iv);
         }
+
         Label t = new Label(name);
         t.getStyleClass().add("card-title");
+        t.setAlignment(Pos.CENTER);
+        t.setStyle("-fx-text-alignment: center;");
+
         Label s = new Label(value);
         s.getStyleClass().add("card-sub");
+        s.setAlignment(Pos.CENTER);
+        s.setStyle("-fx-text-alignment: center;");
+
         card.getChildren().addAll(t, s);
         return card;
     }
+
 
     private HBox makeMaterialRow(Material m) {
         HBox row = new HBox(10);
@@ -618,17 +645,18 @@ public class DashboardView {
     private Button makeSpineButton(String iconFile, boolean active, Runnable onClick) {
         Button btn = new Button();
         btn.getStyleClass().add(active ? "spine-tab-active" : "spine-tab");
-        // Lock all three spine tabs to the exact same square size
-        btn.setPrefSize(52, 52);
-        btn.setMinSize(52, 52);
-        btn.setMaxSize(52, 52);
+        btn.setPrefSize(56, 56);
+        btn.setMinSize(56, 56);
+        btn.setMaxSize(56, 56);
         btn.setStyle("-fx-padding: 0;");
 
         Image img = AppContext.loadImage(iconFile);
         if (img != null) {
             ImageView iv = new ImageView(img);
-            // Boost lightbulb slightly so it visually matches the yarn and book icons
-            iv.setFitHeight("icon-lightbulb.png".equals(iconFile) ? 34 : 26);
+            double size = "icon-book.png".equals(iconFile) ? 28
+                        : "icon-lightbulb.png".equals(iconFile) ? 44
+                        : 38;
+            iv.setFitHeight(size);
             iv.setPreserveRatio(true);
             btn.setGraphic(iv);
         }

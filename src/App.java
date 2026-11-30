@@ -6,6 +6,7 @@ public class App extends Application {
     @Override
     public void start(Stage stage) {
         stage.setTitle("Yearn");
+        stage.setResizable(false);
         AppContext context = new AppContext(stage);
         context.showSignIn();
         stage.show();
