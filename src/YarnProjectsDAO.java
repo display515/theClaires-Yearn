@@ -116,4 +116,16 @@ public class YarnProjectsDAO {
             return false;
         }
     }
+    
+        public boolean delete(int id) {
+        String sql = "DELETE FROM yarn_projects WHERE id = ?";
+        try (Connection conn = db.connect();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            System.out.println(e.getMessage());
+            return false;
+        }
+    }
 }

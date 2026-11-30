@@ -133,5 +133,17 @@ public class BeadsProjectsDAO {
         System.out.println(e.getMessage());
         return false;
     }
-} 
+}
+
+    public boolean delete(int id) {
+        String sql = "DELETE FROM beads_projects WHERE id = ?";
+        try (Connection conn = db.connect();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            System.out.println(e.getMessage());
+            return false;
+        }
+    } 
 }

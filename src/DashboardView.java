@@ -598,6 +598,15 @@ public class DashboardView {
                     Label gramLbl = new Label(m.getGrams() + "g remaining");
                     gramLbl.getStyleClass().add("card-sub");
                     card.getChildren().addAll(nameLbl, gramLbl);
+
+                    // Click Material card to Edit or Delete
+                    card.setStyle("-fx-cursor: hand;");
+                    card.setOnMouseClicked(e -> {
+                        rootStack.getChildren().remove(backdrop);
+                        openEditMaterialModal(m);
+                    });
+                    Tooltip.install(card, new Tooltip("Click to edit or delete material"));
+
                     grid.getChildren().add(card);
                 }
             } else {
@@ -632,6 +641,12 @@ public class DashboardView {
                     if ("CRAFTS".equals(activeTab)) {
                         VBox card = makeCraftCard(p, mats);
                         card.setPrefSize(175, 185);
+                        card.setStyle("-fx-cursor: hand;");
+                        card.setOnMouseClicked(e -> {
+                            rootStack.getChildren().remove(backdrop);
+                            openEditProjectModal(p, isYarnProject, "CRAFTS");
+                        });
+                        Tooltip.install(card, new Tooltip("Click to edit or delete craft"));
                         grid.getChildren().add(card);
                     } else {
                         VBox card = new VBox(8);
@@ -662,20 +677,11 @@ public class DashboardView {
                             p.getStatus() == ProjectStatus.CURRENTLY_WORKING_ON ? "badge-yellow" : "badge-red"
                         );
 
-                        // Clicking a project card cycles its status and saves to SQLite
                         card.setOnMouseClicked(e -> {
-                            ProjectStatus next =
-                                p.getStatus() == ProjectStatus.PENDING ? ProjectStatus.CURRENTLY_WORKING_ON :
-                                p.getStatus() == ProjectStatus.CURRENTLY_WORKING_ON ? ProjectStatus.DONE :
-                                ProjectStatus.PENDING;
-                            if (isYarnProject) {
-                                ctx.getYarnProjectsDAO().updateStatus(p.getId(), next);
-                            } else {
-                                ctx.getBeadsProjectsDAO().updateStatus(p.getId(), next);
-                            }
-                            populateGrid[0].run();
+                            rootStack.getChildren().remove(backdrop);
+                            openEditProjectModal(p, isYarnProject, "PROJECTS");
                         });
-                        Tooltip.install(card, new Tooltip("Click to cycle status (Pending -> Working On -> Done)"));
+                        Tooltip.install(card, new Tooltip("Click to edit status or delete project"));
 
                         card.getChildren().addAll(t, s, badge);
                         grid.getChildren().add(card);
@@ -903,6 +909,162 @@ public class DashboardView {
 
         btns.getChildren().addAll(cancel, save);
         box.getChildren().addAll(title, craftTypeBox, nameField, descField, statusBox, reqLbl, reqHint, reqArea, err, btns);
+        backdrop.getChildren().add(box);
+        rootStack.getChildren().add(backdrop);
+    }
+
+    private void openEditMaterialModal(Material m) {
+        StackPane backdrop = new StackPane();
+        backdrop.getStyleClass().add("modal-backdrop");
+
+        VBox box = new VBox(12);
+        box.getStyleClass().add("folder-window");
+        box.setMaxWidth(410);
+        box.setMaxHeight(430);
+
+        Label title = new Label("Edit Material");
+        title.getStyleClass().add("page-title");
+
+        TextField nameField = new TextField(m.getName());
+        nameField.setPromptText("Material name");
+        nameField.getStyleClass().add("yearn-input");
+
+        TextField colorField = new TextField(m.getColor());
+        colorField.setPromptText("Color");
+        colorField.getStyleClass().add("yearn-input");
+
+        TextField gramsField = new TextField(String.valueOf(m.getGrams()));
+        gramsField.setPromptText("Remaining grams");
+        gramsField.getStyleClass().add("yearn-input");
+
+        TextField priceField = new TextField(String.valueOf(m.getPricePerGram()));
+        priceField.setPromptText("Price per gram (PHP)");
+        priceField.getStyleClass().add("yearn-input");
+
+        Label err = new Label();
+        err.getStyleClass().add("error-label");
+
+        HBox btns = new HBox(10);
+        btns.setAlignment(Pos.CENTER_RIGHT);
+
+        Button deleteBtn = new Button("Delete");
+        deleteBtn.setStyle("-fx-background-color: #FADADD; -fx-border-color: #C75469; -fx-border-width: 1.5px; -fx-border-radius: 12px; -fx-background-radius: 12px; -fx-text-fill: #8E293D; -fx-font-weight: bold; -fx-padding: 6px 14px; -fx-cursor: hand;");
+        deleteBtn.setOnAction(e -> {
+            ctx.getInventoryDAO().delete(m.getId());
+            rootStack.getChildren().remove(backdrop);
+            refreshDashboard();
+            openFolderModal("MATERIALS");
+        });
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Button cancel = new Button("Cancel");
+        cancel.getStyleClass().add("view-all-btn");
+        cancel.setOnAction(e -> {
+            rootStack.getChildren().remove(backdrop);
+            openFolderModal("MATERIALS");
+        });
+
+        Button save = new Button("Save");
+        save.getStyleClass().add("primary-btn");
+        save.setOnAction(e -> {
+            try {
+                String name = nameField.getText().trim();
+                String color = colorField.getText().trim();
+                int grams = Integer.parseInt(gramsField.getText().trim());
+                double price = Double.parseDouble(priceField.getText().trim());
+                if (name.isEmpty() || color.isEmpty() || grams < 0 || price < 0) {
+                    err.setText("Please enter valid non-negative values.");
+                    return;
+                }
+                Material updated = (m instanceof Bead)
+                    ? new Bead(m.getId(), name, color, grams, price)
+                    : new Yarn(m.getId(), name, color, grams, price);
+                ctx.getInventoryDAO().update(updated);
+                rootStack.getChildren().remove(backdrop);
+                refreshDashboard();
+                openFolderModal("MATERIALS");
+            } catch (Exception ex) {
+                err.setText("Grams and price must be valid numbers.");
+            }
+        });
+
+        btns.getChildren().addAll(deleteBtn, spacer, cancel, save);
+        box.getChildren().addAll(title, nameField, colorField, gramsField, priceField, err, btns);
+        backdrop.getChildren().add(box);
+        rootStack.getChildren().add(backdrop);
+    }
+
+    private void openEditProjectModal(Project p, boolean isYarnProject, String returnTab) {
+        StackPane backdrop = new StackPane();
+        backdrop.getStyleClass().add("modal-backdrop");
+
+        VBox box = new VBox(12);
+        box.getStyleClass().add("folder-window");
+        box.setMaxWidth(420);
+        box.setMaxHeight(340);
+
+        Label title = new Label("CRAFTS".equals(returnTab) ? "Edit Craft" : "Edit Project");
+        title.getStyleClass().add("page-title");
+
+        Label nameLbl = new Label("Project: " + p.getName());
+        nameLbl.getStyleClass().add("field-label");
+
+        ComboBox<String> statusBox = new ComboBox<>();
+        statusBox.getItems().addAll("Pending", "Currently Working On", "Done");
+        statusBox.setValue(formatStatus(p.getStatus()));
+        statusBox.getStyleClass().add("yearn-input");
+
+        Label reqSummary = new Label("Materials required: " + p.getRequirements().size() + " item(s)");
+        reqSummary.getStyleClass().add("card-sub");
+
+        HBox btns = new HBox(10);
+        btns.setAlignment(Pos.CENTER_RIGHT);
+
+        Button deleteBtn = new Button("Delete");
+        deleteBtn.setStyle("-fx-background-color: #FADADD; -fx-border-color: #C75469; -fx-border-width: 1.5px; -fx-border-radius: 12px; -fx-background-radius: 12px; -fx-text-fill: #8E293D; -fx-font-weight: bold; -fx-padding: 6px 14px; -fx-cursor: hand;");
+        deleteBtn.setOnAction(e -> {
+            if (isYarnProject) {
+                ctx.getYarnProjectsDAO().delete(p.getId());
+            } else {
+                ctx.getBeadsProjectsDAO().delete(p.getId());
+            }
+            rootStack.getChildren().remove(backdrop);
+            refreshDashboard();
+            openFolderModal(returnTab);
+        });
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        Button cancel = new Button("Cancel");
+        cancel.getStyleClass().add("view-all-btn");
+        cancel.setOnAction(e -> {
+            rootStack.getChildren().remove(backdrop);
+            openFolderModal(returnTab);
+        });
+
+        Button save = new Button("Update");
+        save.getStyleClass().add("primary-btn");
+        save.setOnAction(e -> {
+            ProjectStatus next =
+                "Done".equals(statusBox.getValue()) ? ProjectStatus.DONE :
+                "Currently Working On".equals(statusBox.getValue()) ? ProjectStatus.CURRENTLY_WORKING_ON :
+                ProjectStatus.PENDING;
+
+            if (isYarnProject) {
+                ctx.getYarnProjectsDAO().updateStatus(p.getId(), next);
+            } else {
+                ctx.getBeadsProjectsDAO().updateStatus(p.getId(), next);
+            }
+            rootStack.getChildren().remove(backdrop);
+            refreshDashboard();
+            openFolderModal(returnTab);
+        });
+
+        btns.getChildren().addAll(deleteBtn, spacer, cancel, save);
+        box.getChildren().addAll(title, nameLbl, statusBox, reqSummary, btns);
         backdrop.getChildren().add(box);
         rootStack.getChildren().add(backdrop);
     }

@@ -74,4 +74,16 @@ public class UserInventoryDAO {
             return false;
         }
     }
+    
+        public boolean delete(int id) {
+        String sql = "DELETE FROM user_inventory WHERE id = ?";
+        try (Connection conn = db.connect();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            System.out.println(e.getMessage());
+            return false;
+        }
+    }
 }
