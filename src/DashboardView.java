@@ -549,7 +549,8 @@ public class DashboardView {
         scroll.getStyleClass().add("clean-scroll");
         VBox.setVgrow(scroll, Priority.ALWAYS);
 
-        Runnable populateGrid = () -> {
+        final Runnable[] populateGrid = new Runnable[1];
+        populateGrid[0] = () -> {
             grid.getChildren().clear();
             String query = searchField.getText().trim().toLowerCase();
             int userId = ctx.getCurrentUser().getId();
@@ -600,12 +601,34 @@ public class DashboardView {
                     grid.getChildren().add(card);
                 }
             } else {
+                // "+ Add Craft / Add Project" card first
+                VBox addCard = new VBox(10);
+                addCard.getStyleClass().add("item-card");
+                addCard.setPrefSize(175, 175);
+                addCard.setAlignment(Pos.CENTER);
+                addCard.setStyle("-fx-cursor: hand;");
+                Label plus = new Label("+");
+                plus.setStyle("-fx-font-size: 38px; -fx-font-weight: bold; -fx-text-fill: #6B3E78;");
+                Label addLbl = new Label("CRAFTS".equals(activeTab) ? "Add Craft" : "Add Project");
+                addLbl.getStyleClass().add("card-title");
+                addCard.getChildren().addAll(plus, addLbl);
+                addCard.setOnMouseClicked(e -> {
+                    rootStack.getChildren().remove(backdrop);
+                    openAddProjectModal(activeTab);
+                });
+                grid.getChildren().add(addCard);
+
+                List<Project> yarnProjects = ctx.getYarnProjectsDAO().getAllByUser(userId);
+                List<Project> beadProjects = ctx.getBeadsProjectsDAO().getAllByUser(userId);
+
                 List<Project> allProjects = new ArrayList<>();
-                allProjects.addAll(ctx.getYarnProjectsDAO().getAllByUser(userId));
-                allProjects.addAll(ctx.getBeadsProjectsDAO().getAllByUser(userId));
+                allProjects.addAll(yarnProjects);
+                allProjects.addAll(beadProjects);
 
                 for (Project p : allProjects) {
                     if (!query.isEmpty() && !p.getName().toLowerCase().contains(query)) continue;
+                    boolean isYarnProject = yarnProjects.contains(p);
+
                     if ("CRAFTS".equals(activeTab)) {
                         VBox card = makeCraftCard(p, mats);
                         card.setPrefSize(175, 185);
@@ -613,19 +636,47 @@ public class DashboardView {
                     } else {
                         VBox card = new VBox(8);
                         card.getStyleClass().add("item-card");
-                        card.setPrefSize(185, 140);
+                        card.setPrefSize(175, 175);
                         card.setAlignment(Pos.CENTER);
+                        card.setStyle("-fx-cursor: hand;");
+
+                        Image img = AssetHelper.getCraftImage(p.getName());
+                        if (img != null) {
+                            ImageView iv = new ImageView(img);
+                            iv.setFitHeight(44);
+                            iv.setPreserveRatio(true);
+                            card.getChildren().add(iv);
+                        }
+
                         Label t = new Label(p.getName());
                         t.getStyleClass().add("card-title");
                         t.setWrapText(true);
                         t.setStyle("-fx-text-alignment: center;");
+
                         Label s = new Label(p.getRequirements().size() + " material(s)");
                         s.getStyleClass().add("card-sub");
+
                         Label badge = new Label(formatStatus(p.getStatus()));
                         badge.getStyleClass().add(
                             p.getStatus() == ProjectStatus.DONE ? "badge-green" :
                             p.getStatus() == ProjectStatus.CURRENTLY_WORKING_ON ? "badge-yellow" : "badge-red"
                         );
+
+                        // Clicking a project card cycles its status and saves to SQLite
+                        card.setOnMouseClicked(e -> {
+                            ProjectStatus next =
+                                p.getStatus() == ProjectStatus.PENDING ? ProjectStatus.CURRENTLY_WORKING_ON :
+                                p.getStatus() == ProjectStatus.CURRENTLY_WORKING_ON ? ProjectStatus.DONE :
+                                ProjectStatus.PENDING;
+                            if (isYarnProject) {
+                                ctx.getYarnProjectsDAO().updateStatus(p.getId(), next);
+                            } else {
+                                ctx.getBeadsProjectsDAO().updateStatus(p.getId(), next);
+                            }
+                            populateGrid[0].run();
+                        });
+                        Tooltip.install(card, new Tooltip("Click to cycle status (Pending -> Working On -> Done)"));
+
                         card.getChildren().addAll(t, s, badge);
                         grid.getChildren().add(card);
                     }
@@ -633,8 +684,8 @@ public class DashboardView {
             }
         };
 
-        searchField.textProperty().addListener((obs, o, n) -> populateGrid.run());
-        populateGrid.run();
+        searchField.textProperty().addListener((obs, o, n) -> populateGrid[0].run());
+        populateGrid[0].run();
 
         window.getChildren().addAll(header, scroll);
         folderContainer.getChildren().addAll(spine, window);
@@ -735,6 +786,123 @@ public class DashboardView {
 
         btns.getChildren().addAll(cancel, save);
         box.getChildren().addAll(title, typeBox, nameField, colorField, gramsField, priceField, err, btns);
+        backdrop.getChildren().add(box);
+        rootStack.getChildren().add(backdrop);
+    }
+
+    private void openAddProjectModal(String returnTab) {
+        StackPane backdrop = new StackPane();
+        backdrop.getStyleClass().add("modal-backdrop");
+
+        VBox box = new VBox(10);
+        box.getStyleClass().add("folder-window");
+        box.setMaxWidth(450);
+        box.setMaxHeight(520);
+
+        Label title = new Label("CRAFTS".equals(returnTab) ? "Add New Craft" : "Add New Project");
+        title.getStyleClass().add("page-title");
+
+        ComboBox<String> craftTypeBox = new ComboBox<>();
+        craftTypeBox.getItems().addAll("Crochet (Yarn Project)", "Beading (Beads Project)");
+        craftTypeBox.setValue("Crochet (Yarn Project)");
+        craftTypeBox.getStyleClass().add("yearn-input");
+
+        TextField nameField = new TextField();
+        nameField.setPromptText("Project / Craft name (e.g. Bunny Keychain)");
+        nameField.getStyleClass().add("yearn-input");
+
+        TextField descField = new TextField();
+        descField.setPromptText("Short description (optional)");
+        descField.getStyleClass().add("yearn-input");
+
+        ComboBox<String> statusBox = new ComboBox<>();
+        statusBox.getItems().addAll("Pending", "Currently Working On", "Done");
+        statusBox.setValue("Pending");
+        statusBox.getStyleClass().add("yearn-input");
+
+        Label reqLbl = new Label("Material Requirements (one per line):");
+        reqLbl.getStyleClass().add("field-label");
+        Label reqHint = new Label("Format: Color, Grams  (e.g. green, 50)");
+        reqHint.getStyleClass().add("hint-label");
+
+        TextArea reqArea = new TextArea();
+        reqArea.setPromptText("green, 50\ncream, 20");
+        reqArea.setPrefRowCount(3);
+        reqArea.getStyleClass().add("yearn-textarea");
+
+        Label err = new Label();
+        err.getStyleClass().add("error-label");
+        err.setWrapText(true);
+
+        HBox btns = new HBox(10);
+        btns.setAlignment(Pos.CENTER_RIGHT);
+        Button cancel = new Button("Cancel");
+        cancel.getStyleClass().add("view-all-btn");
+        cancel.setOnAction(e -> {
+            rootStack.getChildren().remove(backdrop);
+            openFolderModal(returnTab);
+        });
+
+        Button save = new Button("Save");
+        save.getStyleClass().add("primary-btn");
+        save.setOnAction(e -> {
+            String name = nameField.getText().trim();
+            String desc = descField.getText().trim();
+            if (name.isEmpty()) {
+                err.setText("Please enter a project or craft name.");
+                return;
+            }
+
+            List<MaterialRequirement> reqs = new ArrayList<>();
+            int totalGrams = 0;
+
+            for (String line : reqArea.getText().split("\\R")) {
+                if (line.isBlank()) continue;
+                String[] parts = line.split(",");
+                if (parts.length < 2) {
+                    err.setText("Each requirement must be: Color, Grams (e.g. green, 50)");
+                    return;
+                }
+                try {
+                    String color = parts[0].trim();
+                    int grams = Integer.parseInt(parts[1].trim().replaceAll("[^0-9]", ""));
+                    if (color.isEmpty() || grams <= 0) {
+                        err.setText("Please enter a valid color and grams > 0.");
+                        return;
+                    }
+                    reqs.add(new MaterialRequirement(color, grams));
+                    totalGrams += grams;
+                } catch (Exception ex) {
+                    err.setText("Grams must be a valid number.");
+                    return;
+                }
+            }
+
+            if (reqs.isEmpty()) {
+                err.setText("Please enter at least one material requirement.");
+                return;
+            }
+
+            ProjectStatus status =
+                "Done".equals(statusBox.getValue()) ? ProjectStatus.DONE :
+                "Currently Working On".equals(statusBox.getValue()) ? ProjectStatus.CURRENTLY_WORKING_ON :
+                ProjectStatus.PENDING;
+
+            int userId = ctx.getCurrentUser().getId();
+
+            if (craftTypeBox.getValue().startsWith("Crochet")) {
+                ctx.getYarnProjectsDAO().insert(name, desc, status, userId, reqs);
+            } else {
+                ctx.getBeadsProjectsDAO().insert(name, desc, totalGrams, status, userId);
+            }
+
+            rootStack.getChildren().remove(backdrop);
+            refreshDashboard();
+            openFolderModal(returnTab);
+        });
+
+        btns.getChildren().addAll(cancel, save);
+        box.getChildren().addAll(title, craftTypeBox, nameField, descField, statusBox, reqLbl, reqHint, reqArea, err, btns);
         backdrop.getChildren().add(box);
         rootStack.getChildren().add(backdrop);
     }
