@@ -82,6 +82,23 @@
     -fx-background-color: #C75469;
 }
 
+.dialog-cancel-btn {
+    -fx-background-color: #E3C1EE;
+    -fx-border-color: #6B3E78;
+    -fx-border-width: 2px;
+    -fx-border-radius: 16px;
+    -fx-background-radius: 16px;
+    -fx-text-fill: #6B3E78;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-padding: 10px 28px;
+    -fx-cursor: hand;
+}
+
+.dialog-cancel-btn:hover {
+    -fx-background-color: #D5A9E4;
+}
+
 .yearn-textarea .content {
     -fx-background-color: #FFFFFF;
     -fx-background-radius: 12px;

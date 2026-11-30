@@ -456,7 +456,7 @@ public class DashboardView {
             Image img = AppContext.loadImage(icon);
             if (img != null) {
                 ImageView iv = new ImageView(img);
-                iv.setFitHeight(52);
+                iv.setFitHeight(icons.length == 1 ? 96 : 52);
                 iv.setPreserveRatio(true);
                 iconRow.getChildren().add(iv);
             }
@@ -1087,13 +1087,17 @@ public class DashboardView {
         HBox btns = new HBox(10);
         btns.setAlignment(Pos.CENTER_RIGHT);
 
-        Button cancel = new Button("Stay Signed In");
-        cancel.getStyleClass().add("view-all-btn");
+        Button cancel = new Button("Stay");
+        cancel.getStyleClass().add("dialog-cancel-btn");
+        cancel.setMinWidth(150);
+        cancel.setPrefWidth(150);
         cancel.setCancelButton(true);
         cancel.setOnAction(e -> rootStack.getChildren().remove(backdrop));
 
         Button confirm = new Button("Sign Out");
         confirm.getStyleClass().add("danger-btn");
+        confirm.setMinWidth(150);
+        confirm.setPrefWidth(150);
         confirm.setDefaultButton(true);
         confirm.setOnAction(e -> {
             ctx.setCurrentUser(null);
