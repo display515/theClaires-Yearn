@@ -65,6 +65,23 @@
     -fx-text-fill: #522E5C;
 }
 
+.danger-btn {
+    -fx-background-color: #E0788C;
+    -fx-border-color: #8E293D;
+    -fx-border-width: 2px;
+    -fx-border-radius: 16px;
+    -fx-background-radius: 16px;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-padding: 10px 28px;
+    -fx-cursor: hand;
+}
+
+.danger-btn:hover {
+    -fx-background-color: #C75469;
+}
+
 .yearn-textarea .content {
     -fx-background-color: #FFFFFF;
     -fx-background-radius: 12px;

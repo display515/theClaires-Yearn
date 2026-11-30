@@ -94,6 +94,11 @@ public class AppContext {
         }
     }
 
+    public void signOut() {
+    currentUser = null;
+    showSignIn();
+}
+
     public User getCurrentUser() { return currentUser; }
     public void setCurrentUser(User currentUser) { this.currentUser = currentUser; }
 

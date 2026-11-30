@@ -145,15 +145,10 @@ public class DashboardView {
         avatarCircle.setClip(avatarClip);
 
         // Clicking the profile avatar opens a Sign Out menu
-        ContextMenu profileMenu = new ContextMenu();
-        MenuItem signOutItem = new MenuItem("Sign Out (" + user.getUsername() + ")");
-        signOutItem.setOnAction(e -> {
-            ctx.setCurrentUser(null);
-            ctx.showSignIn();
-        });
-        profileMenu.getItems().add(signOutItem);
-        avatarCircle.setOnMouseClicked(e -> profileMenu.show(avatarCircle, javafx.geometry.Side.BOTTOM, -60, 6));
-        Tooltip.install(avatarCircle, new Tooltip("Click for profile options / Sign Out"));
+        Tooltip.install(avatarCircle, new Tooltip("Click to sign out"));
+        avatarCircle.setOnMouseClicked(e -> openSignOutModal());
+         avatarCircle.setOnMouseEntered(e -> avatarCircle.setOpacity(0.8));
+        avatarCircle.setOnMouseExited(e -> avatarCircle.setOpacity(1.0));
 
         profileArea.getChildren().addAll(welcomePill, avatarCircle);
 
@@ -1065,6 +1060,48 @@ public class DashboardView {
 
         btns.getChildren().addAll(deleteBtn, spacer, cancel, save);
         box.getChildren().addAll(title, nameLbl, statusBox, reqSummary, btns);
+        backdrop.getChildren().add(box);
+        rootStack.getChildren().add(backdrop);
+    }
+
+     private void openSignOutModal() {
+        StackPane backdrop = new StackPane();
+        backdrop.getStyleClass().add("modal-backdrop");
+        backdrop.setOnMouseClicked(e -> {
+            if (e.getTarget() == backdrop) rootStack.getChildren().remove(backdrop);
+        });
+
+        VBox box = new VBox(14);
+        box.getStyleClass().add("folder-window");
+        box.setMaxWidth(380);
+        box.setMaxHeight(Region.USE_PREF_SIZE);
+
+        Label title = new Label("Sign out?");
+        title.getStyleClass().add("page-title");
+
+        Label message = new Label("You're signed in as " + ctx.getCurrentUser().getUsername()
+                + ".\nYour materials and projects stay saved.");
+        message.getStyleClass().add("card-sub");
+        message.setWrapText(true);
+
+        HBox btns = new HBox(10);
+        btns.setAlignment(Pos.CENTER_RIGHT);
+
+        Button cancel = new Button("Stay Signed In");
+        cancel.getStyleClass().add("view-all-btn");
+        cancel.setCancelButton(true);
+        cancel.setOnAction(e -> rootStack.getChildren().remove(backdrop));
+
+        Button confirm = new Button("Sign Out");
+        confirm.getStyleClass().add("danger-btn");
+        confirm.setDefaultButton(true);
+        confirm.setOnAction(e -> {
+            ctx.setCurrentUser(null);
+            ctx.showSignIn();
+        });
+
+        btns.getChildren().addAll(cancel, confirm);
+        box.getChildren().addAll(title, message, btns);
         backdrop.getChildren().add(box);
         rootStack.getChildren().add(backdrop);
     }
