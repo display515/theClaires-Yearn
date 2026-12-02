@@ -27,13 +27,14 @@ public class SignUpView {
         Image logoImg = AppContext.loadImage("logo-yarn.png");
         if (logoImg != null) {
             ImageView iv = new ImageView(logoImg);
-            iv.setFitHeight(42);
+            iv.setFitHeight(100);
             iv.setPreserveRatio(true);
             logoBox.getChildren().add(iv);
+        } else {
+            Label brand = new Label("Yearn");
+            brand.getStyleClass().add("brand-title");
+            logoBox.getChildren().add(brand);
         }
-        Label brand = new Label("Yearn");
-        brand.getStyleClass().add("brand-title");
-        logoBox.getChildren().add(brand);
 
         Label heading = new Label("Create Account");
         heading.getStyleClass().add("page-title");

@@ -26,7 +26,7 @@ public class SignInView {
         Image logoImg = AppContext.loadImage("logo-yarn.png");
         if (logoImg != null) {
             ImageView iv = new ImageView(logoImg);
-            iv.setFitHeight(54);
+            iv.setFitHeight(100);
             iv.setPreserveRatio(true);
             card.getChildren().add(iv);
         } else {
